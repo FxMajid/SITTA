@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SITTA – Tracking Pengiriman</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .search-card {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 24px;
+      color: #fff;
+    }
+    .search-card h2 { font-size: 1.3rem; font-weight: 800; margin-bottom: 6px; }
+    .search-card p  { opacity: .75; font-size: .87rem; margin-bottom: 18px; }
+    .search-row {
+      display: flex; gap: 12px;
+    }
+    .search-row input {
+      flex: 1; padding: 13px 18px;
+      border-radius: 10px; border: none;
+      font-family: inherit; font-size: .95rem;
+      outline: none;
+    }
+    .hint-chips { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .hint-chip {
+      background: rgba(255,255,255,.15); color: #fff;
+      border-radius: 999px; padding: 5px 14px; font-size: .78rem;
+      cursor: pointer; border: 1px solid rgba(255,255,255,.2);
+      transition: background .2s;
+    }
+    .hint-chip:hover { background: rgba(255,255,255,.28); }
+
+    /* Result */
+    #trackResult { display: none; }
+    .result-header {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .rh-top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      flex-wrap: wrap; gap: 16px;
+    }
+    .rh-name { font-size: 1.3rem; font-weight: 800; color: var(--primary); }
+    .rh-do   { font-size: .82rem; color: var(--muted); margin-top: 3px; }
+
+    /* Progress steps */
+    .progress-steps {
+      display: flex; gap: 0;
+      margin: 24px 0 8px;
+      position: relative;
+    }
+    .progress-steps::before {
+      content: '';
+      position: absolute; top: 20px; left: 20px; right: 20px; height: 3px;
+      background: var(--border); z-index: 0;
+    }
+    .ps-fill {
+      position: absolute; top: 20px; left: 20px; height: 3px;
+      background: linear-gradient(90deg, var(--success), var(--accent));
+      z-index: 1; transition: width 1s cubic-bezier(.4,0,.2,1);
+    }
+    .ps-step {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;
+      position: relative; z-index: 2;
+    }
+    .ps-dot {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+      border: 3px solid var(--border);
+      background: var(--card);
+      transition: all .4s;
+    }
+    .ps-dot.done { border-color: var(--success); background: #dcfce7; }
+    .ps-dot.active { border-color: var(--accent); background: #fef9c3; box-shadow: 0 0 0 4px rgba(245,166,35,.2); }
+    .ps-label { font-size: .7rem; font-weight: 600; color: var(--muted); text-align: center; }
+
+    /* Detail grid */
+    .detail-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px; margin-top: 20px;
+    }
+    .detail-item {
+      background: var(--bg); border-radius: 10px; padding: 14px 16px;
+    }
+    .detail-label { font-size: .72rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    .detail-val { font-size: .95rem; font-weight: 700; color: var(--primary); margin-top: 4px; }
+
+    /* Timeline */
+    .timeline { position: relative; }
+    .timeline::before {
+      content: '';
+      position: absolute; left: 19px; top: 8px; bottom: 8px; width: 2px;
+      background: var(--border);
+    }
+    .tl-item {
+      display: flex; gap: 16px; padding: 12px 0;
+      position: relative; z-index: 1;
+    }
+    .tl-dot {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .85rem; color: #fff; flex-shrink: 0;
+      font-weight: 700; font-family: 'Space Mono', monospace;
+    }
+    .tl-dot.last { background: var(--success); }
+    .tl-content { flex: 1; padding-top: 6px; }
+    .tl-keterangan { font-size: .9rem; font-weight: 600; color: var(--text); }
+    .tl-waktu { font-size: .78rem; color: var(--muted); margin-top: 3px; }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center; padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 4rem; margin-bottom: 16px; }
+    .empty-state h3 { font-size: 1.1rem; font-weight: 700; color: var(--primary); }
+    .empty-state p { font-size: .88rem; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">📚</div>
+      <div>
+        <div class="logo-text">SITTA</div>
+        <div class="logo-sub">Universitas Terbuka</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Menu Utama</div>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">🏠</span> Dashboard</a>
+      <a class="nav-item" href="stok.html"><span class="nav-icon">📖</span> Informasi Bahan Ajar</a>
+      <a class="nav-item active" href="tracking.html"><span class="nav-icon">🚚</span> Tracking Pengiriman</a>
+      <div class="nav-section-label" style="margin-top:8px;">Laporan</div>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">📊</span> Monitoring DO</a>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">📋</span> Rekap Bahan Ajar</a>
+      <div class="nav-section-label" style="margin-top:8px;">Lainnya</div>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">🕒</span> Histori Transaksi</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="avatarInitial">?</div>
+        <div>
+          <div class="user-name" id="sidebarName">–</div>
+          <div class="user-role" id="sidebarRole">–</div>
+        </div>
+      </div>
+      <button class="btn btn-danger btn-sm" style="width:100%; margin-top:12px;" onclick="logout()">🚪 Keluar</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>🚚 Tracking Pengiriman</h1>
+      <p>Lacak status pengiriman Delivery Order bahan ajar secara real-time</p>
+    </div>
+
+    <!-- Search -->
+    <div class="search-card">
+      <h2>Cari Nomor Delivery Order</h2>
+      <p>Masukkan nomor DO untuk melihat status dan detail pengiriman paket Anda</p>
+      <div class="search-row">
+        <input type="text" id="doInput" placeholder="Contoh: 2023001234" maxlength="20"
+          onkeydown="if(event.key==='Enter') cariDO()">
+        <button class="btn btn-accent" onclick="cariDO()" style="flex-shrink:0;">🔍 &nbsp;Cari</button>
+      </div>
+      <div class="hint-chips">
+        <span style="font-size:.75rem; opacity:.7; align-self:center;">Coba DO:</span>
+        <span class="hint-chip" onclick="fillDO('2023001234')">2023001234</span>
+        <span class="hint-chip" onclick="fillDO('2023005678')">2023005678</span>
+      </div>
+    </div>
+
+    <!-- Default empty state -->
+    <div id="emptyState" class="card">
+      <div class="empty-state">
+        <div class="empty-icon">📦</div>
+        <h3>Masukkan Nomor DO</h3>
+        <p>Ketik nomor Delivery Order di kolom pencarian di atas,<br>lalu tekan tombol "Cari".</p>
+      </div>
+    </div>
+
+    <!-- Not found -->
+    <div id="notFoundState" class="card" style="display:none;">
+      <div class="empty-state">
+        <div class="empty-icon">😕</div>
+        <h3>Nomor DO Tidak Ditemukan</h3>
+        <p>Pastikan nomor DO yang Anda masukkan sudah benar.</p>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="trackResult">
+      <!-- Result header -->
+      <div class="result-header">
+        <div class="rh-top">
+          <div>
+            <div class="rh-name" id="resNama">–</div>
+            <div class="rh-do">Nomor DO: <span id="resDO">–</span></div>
+          </div>
+          <span class="badge" id="resBadge">–</span>
+        </div>
+
+        <!-- Progress bar steps -->
+        <div class="progress-steps" id="progressSteps">
+          <div class="ps-fill" id="progressFill" style="width:0%"></div>
+        </div>
+
+        <!-- Detail grid -->
+        <div class="detail-grid">
+          <div class="detail-item">
+            <div class="detail-label">Ekspedisi</div>
+            <div class="detail-val" id="resEkspedisi">–</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">Tanggal Kirim</div>
+            <div class="detail-val" id="resTanggal">–</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">Kode Paket</div>
+            <div class="detail-val" id="resPaket">–</div>
+          </div>
+          <div class="detail-item">
+            <div class="detail-label">Total Pembayaran</div>
+            <div class="detail-val" id="resTotal">–</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timeline -->
+      <div class="card">
+        <h2 style="font-size:1.05rem; font-weight:800; color:var(--primary); margin-bottom:20px;">📍 Riwayat Perjalanan Paket</h2>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="alert-toast" id="alertToast"></div>
+
+<script src="js/data.js"></script>
+<script>
+  const user = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
+  if (!user) window.location.href = 'index.html';
+  document.getElementById('sidebarName').textContent = user.nama;
+  document.getElementById('sidebarRole').textContent = user.role;
+  document.getElementById('avatarInitial').textContent = user.nama.charAt(0);
+
+  const STEPS = [
+    { label: 'Diterima', icon: '📋' },
+    { label: 'Di Hub', icon: '🏭' },
+    { label: 'Diteruskan', icon: '↗️' },
+    { label: 'Kota Tujuan', icon: '🏙️' },
+    { label: 'Proses Antar', icon: '🛵' },
+    { label: 'Selesai', icon: '✅' }
+  ];
+
+  function fillDO(val) {
+    document.getElementById('doInput').value = val;
+    cariDO();
+  }
+
+  function cariDO() {
+    const no = document.getElementById('doInput').value.trim();
+    if (!no) {
+      showAlert('Masukkan nomor DO terlebih dahulu!');
+      return;
+    }
+    const data = dataTracking[no];
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('notFoundState').style.display = 'none';
+    document.getElementById('trackResult').style.display = 'none';
+
+    if (!data) {
+      document.getElementById('notFoundState').style.display = 'block';
+      return;
+    }
+
+    // Fill result
+    document.getElementById('resNama').textContent = data.nama;
+    document.getElementById('resDO').textContent = data.nomorDO;
+    document.getElementById('resEkspedisi').textContent = data.ekspedisi;
+    document.getElementById('resTanggal').textContent = data.tanggalKirim;
+    document.getElementById('resPaket').textContent = data.paket;
+    document.getElementById('resTotal').textContent = data.total;
+
+    const badge = document.getElementById('resBadge');
+    const isDone = data.status === 'Dikirim';
+    badge.textContent = data.status;
+    badge.className = 'badge ' + (isDone ? 'badge-success' : 'badge-warning');
+
+    // Progress steps
+    const stepsEl = document.getElementById('progressSteps');
+    // Keep fill div
+    const fillEl = document.getElementById('progressFill');
+    // Remove old steps
+    stepsEl.querySelectorAll('.ps-step').forEach(e => e.remove());
+
+    const stepCount = data.perjalanan.length;
+    const pct = Math.min(((stepCount - 1) / (STEPS.length - 1)) * 100, 100);
+
+    STEPS.forEach((s, i) => {
+      const div = document.createElement('div');
+      div.className = 'ps-step';
+      const isDoneStep = i < stepCount;
+      const isActiveStep = i === stepCount - 1;
+      div.innerHTML = `
+        <div class="ps-dot ${isDoneStep ? (isActiveStep && !isDone ? 'active' : 'done') : ''}">
+          ${isDoneStep ? s.icon : '○'}
+        </div>
+        <div class="ps-label">${s.label}</div>`;
+      stepsEl.appendChild(div);
+    });
+
+    setTimeout(() => {
+      fillEl.style.width = pct + '%';
+    }, 100);
+
+    // Timeline
+    const tl = document.getElementById('timeline');
+    tl.innerHTML = '';
+    [...data.perjalanan].reverse().forEach((step, i) => {
+      const isLast = i === 0;
+      const div = document.createElement('div');
+      div.className = 'tl-item';
+      div.innerHTML = `
+        <div class="tl-dot ${isLast ? 'last' : ''}">${data.perjalanan.length - i}</div>
+        <div class="tl-content">
+          <div class="tl-keterangan">${step.keterangan}</div>
+          <div class="tl-waktu">🕐 ${step.waktu}</div>
+        </div>`;
+      tl.appendChild(div);
+    });
+
+    document.getElementById('trackResult').style.display = 'block';
+    document.getElementById('trackResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function showAlert(msg) {
+    const toast = document.getElementById('alertToast');
+    toast.textContent = msg;
+    toast.className = 'alert-toast show';
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  function logout() {
+    if (confirm('Yakin ingin keluar?')) { sessionStorage.clear(); window.location.href = 'index.html'; }
+  }
+</script>
+</body>
+</html>
